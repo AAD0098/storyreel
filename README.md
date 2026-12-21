@@ -1,4 +1,4 @@
-﻿# storyreel
+# storyreel
 
 [![CI](https://github.com/z00mggwp/storyreel/actions/workflows/ci.yml/badge.svg)](https://github.com/z00mggwp/storyreel/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/storyreel.svg)](https://pypi.org/project/storyreel/)
@@ -69,7 +69,7 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--lang` | `en` | story language (`tr`, `de`, `es`, `fr`, `pt`, …) — picks a native voice |
 | `--voice` | per language | e.g. `en-US-AvaMultilingualNeural`, `tr-TR-EmelNeural` |
 | `--rate` | `+8%` | speaking speed; storytime videos usually sound best at `+5%`…`+15%` |
-| `--bg` | gradient | background video file |
+| `--bg` | gradient | video file or folder of clips (MP4, M4V, MOV, MKV, WebM, AVI). Use `--bg clips/ --seed 42` to repeat the random choices for each part. |
 | `--images` | – | animated scenes: a folder, `pollinations` (free) or `openai` |
 | `--visual-style`, `--scene-seconds` | cinematic illustration, `5` | look of generated pictures, time per picture |
 | `--music`, `--music-volume` | – , `0.16` | background music, ducked under the voice |

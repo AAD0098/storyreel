@@ -62,3 +62,33 @@ def test_end_to_end_render_in_parts(tmp_path):
         assert meta["parts"] == len(videos)
         assert "#test" in meta["post"]["tiktok_caption"]
     assert videos[0].path.name == "a-small-test-with-a-title-part1.mp4"
+
+
+def test_background_folder(tmp_path, monkeypatch):
+    for name in ("b.MP4", "a.mov", "notes.txt"):
+        (tmp_path / name).touch()
+    (tmp_path / "nested.mp4").mkdir()
+    selected = []
+
+    def capture(audio, ass, path, duration, bg, opts):
+        selected.append(bg.path.name)
+        assert not bg.random_start and bg.dim == 0.2
+
+    monkeypatch.setattr("storyreel.pipeline.render", capture)
+    story = Story(title="Test", hook="Start.", body="This is a sentence for the test. " * 20)
+    for _ in range(2):
+        selected.clear()
+        make_videos(
+            story,
+            tmp_path / "out",
+            tts=SilentTTS(wpm=400),
+            background=Background(tmp_path, random_start=False, dim=0.2),
+            render_options=RenderOptions(seed=7),
+            part_seconds=20,
+        )
+        assert selected[:2] == ["a.mov", "b.MP4"]
+
+
+def test_empty_background_folder(tmp_path):
+    with pytest.raises(ValueError, match="No supported video files"):
+        make_videos(Story(title="Test", hook="Start.", body="Story."), tmp_path, tts=SilentTTS(), background=Background(tmp_path))
