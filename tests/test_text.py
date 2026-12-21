@@ -81,7 +81,7 @@ def test_align_unknown_words_keep_tts_text():
 
 def test_estimate_is_monotonic_with_pauses():
     ws = estimate("Hi. This is a longer sentence, with a comma.")
-    assert all(a.end <= b.start for a, b in zip(ws, ws[1:]))
+    assert all(a.end <= b.start for a, b in zip(ws, ws[1:], strict=False))
     assert ws[1].start - ws[0].end >= 0.3  # pause after "Hi."
 
 
