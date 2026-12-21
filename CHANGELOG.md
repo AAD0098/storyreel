@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
 - Export timed SRT subtitles alongside each video, including every part of a split story.
 - Animated story mode (`--images`): one picture per scene from a folder, pollinations.ai (free) or
   OpenAI, animated with zoom / pan camera moves and cross-fades timed to the narration.
+- Preview an Edge voice with `storyreel voices --preview VOICE "text"` before rendering a video.
 
 ## [0.1.0] - 2026-12-21
 

@@ -61,6 +61,7 @@ storyreel auto "TOPIC" [options]       # LLM writes an original story -> videos
 storyreel write "TOPIC" -o story.json  # only write the story, to edit it first
 storyreel demo [--lang tr]             # built-in sample story
 storyreel voices --lang en             # list voices
+storyreel voices --preview en-US-AvaMultilingualNeural "Once upon a time..."  # replaces preview.mp3 on success
 storyreel upload-youtube out/video.mp4 # upload (private) with title/description from the .json
 ```
 
