@@ -76,6 +76,7 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--platform` | `all` | `tiktok`, `reels`, `shorts` or `all` (58 s parts that fit everywhere) |
 | `--part-seconds` | per platform | max length of one part |
 | `--highlight`, `--caption-color`, `--font` | `FFE400`, `FFFFFF`, `Arial` | caption look |
+| `--caption-y` | `0.62` | vertical centre of burned-in captions, as a fraction of the video height from the top (0 to 1; `0.5` is the middle) |
 | `--words-per-caption` | `3` | 1 = one word at a time (very fast style) |
 | `--no-upper`, `--no-progress-bar` | | |
 | `--size` | `1080x1920` | |
