@@ -67,7 +67,7 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--lang` | `en` | story language (`tr`, `de`, `es`, `fr`, `pt`, …) — picks a native voice |
 | `--voice` | per language | e.g. `en-US-AvaMultilingualNeural`, `tr-TR-EmelNeural` |
 | `--rate` | `+8%` | speaking speed; storytime videos usually sound best at `+5%`…`+15%` |
-| `--bg` | gradient | background video file |
+| `--bg` | gradient | video file or folder of clips (MP4, M4V, MOV, MKV, WebM, AVI). Use `--bg clips/ --seed 42` to repeat the random choices for each part. |
 | `--music`, `--music-volume` | – , `0.16` | background music, ducked under the voice |
 | `--platform` | `all` | `tiktok`, `reels`, `shorts` or `all` (58 s parts that fit everywhere) |
 | `--part-seconds` | per platform | max length of one part |

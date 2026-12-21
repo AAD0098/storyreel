@@ -18,7 +18,7 @@ from .tts import get_tts
 
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--lang", default=None, help="story language: en, tr, de, es, fr, pt ... (default: en)")
-    p.add_argument("--bg", default=None, help="background video (gameplay, satisfying clips...). Default: animated gradient")
+    p.add_argument("--bg", default=None, help="background video or folder (random clip per part). Default: animated gradient")
     p.add_argument("--music", default=None, help="background music file; it is ducked under the voice")
     p.add_argument("--music-volume", type=float, default=0.16)
     p.add_argument("--tts", default="edge", choices=["edge", "openai", "silent"], help="voice engine (default: edge, free)")

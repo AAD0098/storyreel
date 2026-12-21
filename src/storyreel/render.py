@@ -23,7 +23,7 @@ PALETTES = [
 
 @dataclass
 class Background:
-    """A background video file, or ``None`` for a generated animated gradient."""
+    """A background video file, a folder of clips, or ``None`` for a generated animated gradient."""
 
     path: Path | None = None
     #: start at a random point of the file, so every video looks different

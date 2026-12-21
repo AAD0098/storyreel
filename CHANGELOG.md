@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Pass a folder to `--bg` to pick a random clip per part. Use `--seed` for repeatable choices.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 import tempfile
 import unicodedata
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from .captions import CaptionStyle, build_ass
@@ -84,6 +85,12 @@ def make_videos(
         raise ValueError(f"Unknown platform {platform!r}: use one of {', '.join(PLATFORMS)}")
     tts = tts or EdgeTTS(lang=story.lang)
     bg = background or Background()
+    clips = []
+    if bg.path is not None and Path(bg.path).is_dir():
+        extensions = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi"}
+        clips = sorted(p for p in Path(bg.path).iterdir() if p.suffix.lower() in extensions and p.is_file())
+        if not clips:
+            raise ValueError(f"No supported video files in background folder: {bg.path}")
     opts = render_options or RenderOptions()
     seconds = part_seconds or PLATFORMS[platform].part_seconds
     t = text_for(story.lang)
@@ -115,7 +122,8 @@ def make_videos(
                 on_progress(f"part {i}/{n}: render")
             path = out / f"{slug}-part{i}.mp4" if n > 1 else out / f"{slug}.mp4"
             part_opts = RenderOptions(**{**opts.__dict__, "seed": None if opts.seed is None else opts.seed + i})
-            render(speech.audio, ass, path, speech.duration, bg, part_opts)
+            part_bg = replace(bg, path=random.Random(part_opts.seed).choice(clips)) if clips else bg
+            render(speech.audio, ass, path, speech.duration, part_bg, part_opts)
             post = post_text(story.title, story.hashtags, story.lang, i, n, platform)
             video = Video(path, i, n, round(speech.duration + opts.tail, 2), post)
             path.with_suffix(".json").write_text(
