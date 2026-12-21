@@ -9,7 +9,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .captions import CaptionStyle, build_ass
+from .captions import CaptionStyle, build_ass, build_srt
 from .platforms import PLATFORMS, post_text, text_for
 from .render import Background, RenderOptions, render
 from .story import Story, sentences, split_parts, wpm_for
@@ -78,7 +78,7 @@ def make_videos(
 ) -> list[Video]:
     """Renders the story into ready-to-post vertical videos (split into parts if it is long).
 
-    Writes ``<slug>-part<N>.mp4`` plus ``<slug>-part<N>.json`` (titles, captions, hashtags) to ``out_dir``.
+    Writes each MP4 with matching SRT subtitles and JSON post metadata to ``out_dir``.
     """
     if platform not in PLATFORMS:
         raise ValueError(f"Unknown platform {platform!r}: use one of {', '.join(PLATFORMS)}")
@@ -116,6 +116,7 @@ def make_videos(
             path = out / f"{slug}-part{i}.mp4" if n > 1 else out / f"{slug}.mp4"
             part_opts = RenderOptions(**{**opts.__dict__, "seed": None if opts.seed is None else opts.seed + i})
             render(speech.audio, ass, path, speech.duration, bg, part_opts)
+            path.with_suffix(".srt").write_text(build_srt(words, title_words=title_words, style=style), encoding="utf-8")
             post = post_text(story.title, story.hashtags, story.lang, i, n, platform)
             video = Video(path, i, n, round(speech.duration + opts.tail, 2), post)
             path.with_suffix(".json").write_text(

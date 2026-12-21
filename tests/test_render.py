@@ -58,6 +58,9 @@ def test_end_to_end_render_in_parts(tmp_path):
     for v in videos:
         assert v.path.exists() and v.path.stat().st_size > 1000
         assert abs(media_duration(v.path) - v.duration) < 0.5
+        subtitles = v.path.with_suffix(".srt").read_text(encoding="utf-8")
+        assert subtitles.startswith("1\n00:00:00,000 --> ")
+        assert "sentence" in subtitles
         meta = json.loads(v.path.with_suffix(".json").read_text(encoding="utf-8"))
         assert meta["parts"] == len(videos)
         assert "#test" in meta["post"]["tiktok_caption"]

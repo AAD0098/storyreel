@@ -82,6 +82,27 @@ def _ts(t: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
+def _srt_time(ms: int) -> str:
+    hours, ms = divmod(ms, 3600000)
+    minutes, ms = divmod(ms, 60000)
+    seconds, ms = divmod(ms, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{ms:03d}"
+
+
+def build_srt(words: list[Word], *, title_words: list[Word] | None = None, style: CaptionStyle | None = None) -> str:
+    """Keep the spoken title separate so it cannot shift the body caption breaks."""
+    st = style or CaptionStyle()
+    chunks = chunk_words(title_words or [], st.max_words, st.max_chars)
+    chunks.extend(chunk_words(words, st.max_words, st.max_chars))
+    cues = []
+    for index, chunk in enumerate(chunks, 1):
+        start = max(0, round(chunk.start * 1000))
+        end = max(start + 1, round(chunk.end * 1000))
+        text = " ".join(word.text for word in chunk.words)
+        cues.append(f"{index}\n{_srt_time(start)} --> {_srt_time(end)}\n{text}\n")
+    return "\n".join(cues)
+
+
 def _esc(text: str) -> str:
     return text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
 
