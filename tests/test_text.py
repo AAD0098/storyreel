@@ -115,6 +115,22 @@ def test_build_ass_highlights_each_word_and_draws_title_and_bar():
     assert "\\clip(0,1908,0,1920)\\t(0,3000,\\clip(0,1908,1080,1920))" in ass
 
 
+def test_top_text_spans_the_video_and_escapes_ass_markup():
+    style = CaptionStyle(top_text="Wait {here}\r\nfor \\N 😳", font="Verdana")
+    ass = build_ass([], width=540, height=960, duration=3.25, style=style)
+    assert "Style: TopText,Verdana,26," in ass
+    assert ",8,30,30,60,1\n" in ass
+    assert [line for line in ass.splitlines() if ",TopText," in line] == [
+        "Dialogue: 3,0:00:00.00,0:00:03.25,TopText,,0,0,0,,Wait (here) for /N 😳"
+    ]
+
+
+def test_top_text_is_optional():
+    assert "TopText" not in build_ass([], duration=1)
+    assert "TopText" not in build_ass([], duration=1, style=CaptionStyle(top_text="  "))
+    assert "TopText" not in build_ass([], duration=0, style=CaptionStyle(top_text="Wait"))
+
+
 def test_build_ass_scales_to_size_and_options():
     ass = build_ass([W("a", 0, 1)], width=540, height=960, duration=1, style=CaptionStyle(uppercase=False, progress_bar=False))
     assert "Style: Caption,Arial,48," in ass
