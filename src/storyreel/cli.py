@@ -17,6 +17,17 @@ from .story import Story, load_story
 from .tts import get_tts
 
 
+def _caption_position(value: str) -> float:
+    message = "expected a fraction between 0 and 1"
+    try:
+        y = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(message) from exc
+    if not 0.0 <= y <= 1.0:
+        raise argparse.ArgumentTypeError(message)
+    return y
+
+
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--lang", default=None, help="story language: en, tr, de, es, fr, pt ... (default: en)")
     p.add_argument("--bg", default=None, help="background video or folder (random clip per part). Default: animated gradient")
@@ -32,6 +43,12 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--font", default="Arial")
     p.add_argument("--caption-color", default="FFFFFF")
     p.add_argument("--highlight", default="FFE400", help="colour of the word being spoken (RRGGBB)")
+    p.add_argument(
+        "--caption-y",
+        type=_caption_position,
+        default=CaptionStyle.y,
+        help="caption centre as a fraction of the video height from the top (0 to 1; default: %(default)s)",
+    )
     p.add_argument("--words-per-caption", type=int, default=3)
     p.add_argument("--no-upper", action="store_true", help="keep caption casing")
     p.add_argument("--no-progress-bar", action="store_true")
@@ -53,6 +70,7 @@ def _render(story: Story, a: argparse.Namespace) -> list[Video]:
         highlight=a.highlight,
         progress_color=a.highlight,
         uppercase=not a.no_upper,
+        y=a.caption_y,
         max_words=a.words_per_caption,
         progress_bar=not a.no_progress_bar,
     )
