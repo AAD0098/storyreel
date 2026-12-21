@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Show a short line at the top of each video throughout playback with `--top-text`.
 - Pass a folder to `--bg` to pick a random clip per part. Use `--seed` for repeatable choices.
 - Position burned-in captions vertically with `--caption-y` (default stays at 62% of the video height).
 - Export timed SRT subtitles alongside each video, including every part of a split story.

@@ -49,6 +49,7 @@ def _common(p: argparse.ArgumentParser) -> None:
         default=CaptionStyle.y,
         help="caption centre as a fraction of the video height from the top (0 to 1; default: %(default)s)",
     )
+    p.add_argument("--top-text", default="", help="show a short line at the top throughout each video")
     p.add_argument("--words-per-caption", type=int, default=3)
     p.add_argument("--no-upper", action="store_true", help="keep caption casing")
     p.add_argument("--no-progress-bar", action="store_true")
@@ -71,6 +72,7 @@ def _render(story: Story, a: argparse.Namespace) -> list[Video]:
         progress_color=a.highlight,
         uppercase=not a.no_upper,
         y=a.caption_y,
+        top_text=a.top_text,
         max_words=a.words_per_caption,
         progress_bar=not a.no_progress_bar,
     )

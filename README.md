@@ -77,6 +77,7 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--part-seconds` | per platform | max length of one part |
 | `--highlight`, `--caption-color`, `--font` | `FFE400`, `FFFFFF`, `Arial` | caption look |
 | `--caption-y` | `0.62` | vertical centre of burned-in captions, as a fraction of the video height from the top (0 to 1; `0.5` is the middle) |
+| `--top-text` | off | Show a short line above the story for the whole of each part, e.g. `--top-text "Wait for the end 😳"`. It stays out of the narration and SRT subtitles. |
 | `--words-per-caption` | `3` | 1 = one word at a time (very fast style) |
 | `--no-upper`, `--no-progress-bar` | | |
 | `--size` | `1080x1920` | |

@@ -24,6 +24,7 @@ class CaptionStyle:
     title_size: int = 62
     progress_bar: bool = True
     progress_color: str = "FFE400"
+    top_text: str = ""
 
 
 @dataclass
@@ -139,7 +140,15 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Caption,{st.font},{size},{_ass_color(st.color)},{_ass_color(st.highlight)},&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,{round(st.outline * scale)},{round(st.shadow * scale)},5,{round(60 * scale)},{round(60 * scale)},0,1
 Style: Title,{st.font},{round(st.title_size * scale)},&H00141414,&H00141414,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,{round(28 * scale)},0,5,{round(90 * scale)},{round(90 * scale)},0,1
 Style: Bar,{st.font},10,{_ass_color(st.progress_color)},{_ass_color(st.progress_color)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
-
+"""
+    top_text = " ".join(st.top_text.splitlines()).strip()
+    if top_text and duration > 0:
+        margin = round(60 * scale)
+        header += (
+            f"Style: TopText,{st.font},{round(52 * scale)},{_ass_color(st.color)},{_ass_color(st.color)},"
+            f"&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,{round(5 * scale)},0,8,{margin},{margin},{round(120 * scale)},1\n"
+        )
+    header += """
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
@@ -147,6 +156,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     cx, cy = width // 2, round(height * st.y)
     hl = _ass_color(st.highlight)
     base = _ass_color(st.color)
+
+    if top_text and duration > 0:
+        events.append(f"Dialogue: 3,{_ts(0)},{_ts(duration)},TopText,,0,0,0,,{_esc(top_text)}")
 
     if title and title_until > 0:
         t = _esc(title)
