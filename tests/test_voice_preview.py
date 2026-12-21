@@ -47,4 +47,4 @@ class VoicePreviewTests(unittest.TestCase):
                 self.assertEqual(speech.call_args.args[0], "Merhaba dünya")
             listing.assert_not_called()
             self.assertEqual(target.read_bytes(), b"new audio")
-            self.assertEqual(list(Path.cwd().iterdir()), [target.resolve()])
+            self.assertEqual([p.name for p in Path.cwd().iterdir()], [target.name])

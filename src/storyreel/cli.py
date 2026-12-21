@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         for v in voices:
             print(f"{v['ShortName']:40} {v['Gender']:7} {v['Locale']}")
         if voices:
-            print(f"Example: storyreel voices --preview {voices[0]['ShortName']} \"Once upon a time...\"")
+            print(f'Example: storyreel voices --preview {voices[0]["ShortName"]} "Once upon a time..."')
         else:
             print("No matching voices found.")
     elif a.cmd == "upload-youtube":
