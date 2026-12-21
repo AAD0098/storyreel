@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from . import __version__
-from .captions import CaptionStyle
+from .captions import CAPTION_PRESETS, CaptionStyle
 from .pipeline import Video, make_videos
 from .platforms import PLATFORMS
 from .render import Background, RenderOptions
@@ -50,7 +51,8 @@ def _common(p: argparse.ArgumentParser) -> None:
         help="caption centre as a fraction of the video height from the top (0 to 1; default: %(default)s)",
     )
     p.add_argument("--top-text", default="", help="show a short line at the top throughout each video")
-    p.add_argument("--words-per-caption", type=int, default=3)
+    p.add_argument("--style", choices=CAPTION_PRESETS, default="default", help="caption preset (hype: one large word at a time)")
+    p.add_argument("--words-per-caption", type=int, help="override the preset's word count")
     p.add_argument("--no-upper", action="store_true", help="keep caption casing")
     p.add_argument("--no-progress-bar", action="store_true")
     p.add_argument(
@@ -65,7 +67,9 @@ def _common(p: argparse.ArgumentParser) -> None:
 
 def _render(story: Story, a: argparse.Namespace) -> list[Video]:
     w, h = (int(x) for x in a.size.lower().split("x"))
-    style = CaptionStyle(
+    preset = CAPTION_PRESETS[a.style]
+    style = replace(
+        preset,
         font=a.font,
         color=a.caption_color,
         highlight=a.highlight,
@@ -73,7 +77,7 @@ def _render(story: Story, a: argparse.Namespace) -> list[Video]:
         uppercase=not a.no_upper,
         y=a.caption_y,
         top_text=a.top_text,
-        max_words=a.words_per_caption,
+        max_words=preset.max_words if a.words_per_caption is None else a.words_per_caption,
         progress_bar=not a.no_progress_bar,
     )
     videos = make_videos(
