@@ -12,6 +12,7 @@ from pathlib import Path
 from .captions import CaptionStyle, build_ass
 from .platforms import PLATFORMS, post_text, text_for
 from .render import Background, RenderOptions, render
+from .scenes import DEFAULT_VISUAL_STYLE, ImageSource, plan_scenes, render_scenes, scene_prompt
 from .story import Story, sentences, split_parts, wpm_for
 from .tts import TTS, EdgeTTS, Speech
 
@@ -74,9 +75,15 @@ def make_videos(
     render_options: RenderOptions | None = None,
     style: CaptionStyle | None = None,
     part_seconds: float | None = None,
+    images: ImageSource | None = None,
+    visual_style: str = DEFAULT_VISUAL_STYLE,
+    scene_seconds: float = 5.0,
     on_progress=None,  # type: ignore[no-untyped-def]
 ) -> list[Video]:
     """Renders the story into ready-to-post vertical videos (split into parts if it is long).
+
+    With ``images`` (a folder or an image generator) the background is an animation: one picture per
+    scene of about ``scene_seconds``, with slow zoom / pan moves and cross-fades, instead of ``background``.
 
     Writes ``<slug>-part<N>.mp4`` plus ``<slug>-part<N>.json`` (titles, captions, hashtags) to ``out_dir``.
     """
@@ -92,6 +99,7 @@ def make_videos(
 
     slug = slugify(story.title)
     videos: list[Video] = []
+    image_index = 0
     with tempfile.TemporaryDirectory(prefix="storyreel-") as tmp:
         speeches = _plan(story, tts, seconds, Path(tmp), t, on_progress)
         n = len(speeches)
@@ -111,11 +119,26 @@ def make_videos(
                 title_until=title_until,
                 lang=story.lang,
             )
-            if on_progress:
-                on_progress(f"part {i}/{n}: render")
             path = out / f"{slug}-part{i}.mp4" if n > 1 else out / f"{slug}.mp4"
             part_opts = RenderOptions(**{**opts.__dict__, "seed": None if opts.seed is None else opts.seed + i})
-            render(speech.audio, ass, path, speech.duration, bg, part_opts)
+            part_bg = bg
+            if images is not None:
+                scenes = plan_scenes(speech.words, speech.duration + opts.tail, target=scene_seconds)
+                pics = []
+                for k, sc in enumerate(scenes):
+                    if on_progress:
+                        on_progress(f"part {i}/{n}: image {k + 1}/{len(scenes)}")
+                    pics.append(images.image(image_index, scene_prompt(sc, story.title, visual_style), Path(tmp) / f"img{i}-{k}"))
+                    image_index += 1
+                if on_progress:
+                    on_progress(f"part {i}/{n}: animate {len(scenes)} scenes")
+                anim = render_scenes(
+                    pics, scenes, Path(tmp) / f"scenes{i}.mp4", width=opts.width, height=opts.height, fps=opts.fps, seed=part_opts.seed
+                )
+                part_bg = Background(anim, random_start=False, dim=0.1)
+            if on_progress:
+                on_progress(f"part {i}/{n}: render")
+            render(speech.audio, ass, path, speech.duration, part_bg, part_opts)
             post = post_text(story.title, story.hashtags, story.lang, i, n, platform)
             video = Video(path, i, n, round(speech.duration + opts.tail, 2), post)
             path.with_suffix(".json").write_text(

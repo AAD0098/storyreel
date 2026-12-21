@@ -28,6 +28,8 @@ storyreel auto "a babysitter finds a door that wasn't there yesterday" --lang en
 - 🪪 **Title card** while the title is read, **progress bar** that keeps people watching
 - ✂️ **Automatic parts**: long stories are split at sentence boundaries into *Part 1, 2, 3…* that fit
   the platform, each ending with "Part 2 is on my profile"
+- 🎨 **Animated story mode**: one picture per scene — your own, or AI-generated (free option) —
+  brought to life with slow zoom and pan camera moves and cross-fades, timed to the narration
 - 🎮 **Any background**: your gameplay / satisfying / nature clip is cropped to 9:16 and starts at a
   random point each time, so no two videos look the same. No clip? An animated gradient is generated
 - 🎵 **Music ducking**: background music gets quieter whenever the narrator speaks
@@ -68,6 +70,8 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--voice` | per language | e.g. `en-US-AvaMultilingualNeural`, `tr-TR-EmelNeural` |
 | `--rate` | `+8%` | speaking speed; storytime videos usually sound best at `+5%`…`+15%` |
 | `--bg` | gradient | background video file |
+| `--images` | – | animated scenes: a folder, `pollinations` (free) or `openai` |
+| `--visual-style`, `--scene-seconds` | cinematic illustration, `5` | look of generated pictures, time per picture |
 | `--music`, `--music-volume` | – , `0.16` | background music, ducked under the voice |
 | `--platform` | `all` | `tiktok`, `reels`, `shorts` or `all` (58 s parts that fit everywhere) |
 | `--part-seconds` | per platform | max length of one part |
@@ -89,6 +93,26 @@ Output per part: `title-part1.mp4` (H.264/AAC, 1080×1920, 30 fps, fast-start) a
   }
 }
 ```
+
+## Animated stories
+
+Instead of a background clip, show the story: the narration is cut into scenes of about
+`--scene-seconds` (at sentence ends), every scene gets a picture, and each picture is animated with a
+different slow camera move (zoom in, zoom out, pan) and cross-faded into the next.
+
+```bash
+# your own pictures, used in name order
+storyreel make story.txt --images ./pictures/
+
+# AI pictures, free (pollinations.ai; ~1 image per 45 s without a key, set POLLINATIONS_API_KEY for no waiting)
+storyreel make story.txt --images pollinations --visual-style "pixar style 3d animation, warm lighting"
+
+# AI pictures with OpenAI (OPENAI_API_KEY)
+storyreel auto "a robot who is afraid of the dark" --images openai --visual-style "studio ghibli inspired watercolor"
+```
+
+`--visual-style` is added to every picture prompt so the scenes look like one film. The scene text is
+sent to the image service you choose. In Python: `make_videos(..., images=FolderImages("pics"))`.
 
 ## Let an LLM write the story
 

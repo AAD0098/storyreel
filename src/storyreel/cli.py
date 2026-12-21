@@ -12,6 +12,7 @@ from .captions import CaptionStyle
 from .pipeline import Video, make_videos
 from .platforms import PLATFORMS
 from .render import Background, RenderOptions
+from .scenes import DEFAULT_VISUAL_STYLE, get_images
 from .story import Story, load_story
 from .tts import get_tts
 
@@ -34,6 +35,13 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--words-per-caption", type=int, default=3)
     p.add_argument("--no-upper", action="store_true", help="keep caption casing")
     p.add_argument("--no-progress-bar", action="store_true")
+    p.add_argument(
+        "--images",
+        default=None,
+        help="animated scenes instead of a background video: a folder of pictures, or generate them with openai / pollinations (free)",
+    )
+    p.add_argument("--visual-style", default=None, help="style added to every image prompt, e.g. 'pixar style 3d animation'")
+    p.add_argument("--scene-seconds", type=float, default=5.0, help="about how long each picture stays on screen")
     p.add_argument("--seed", type=int, default=None, help="make background choices reproducible")
 
 
@@ -57,6 +65,9 @@ def _render(story: Story, a: argparse.Namespace) -> list[Video]:
         render_options=RenderOptions(width=w, height=h, music=Path(a.music) if a.music else None, music_volume=a.music_volume, seed=a.seed),
         style=style,
         part_seconds=a.part_seconds,
+        images=get_images(a.images, a.seed) if a.images else None,
+        visual_style=a.visual_style or DEFAULT_VISUAL_STYLE,
+        scene_seconds=a.scene_seconds,
         on_progress=lambda msg: print(f"  {msg}", file=sys.stderr),
     )
     for v in videos:

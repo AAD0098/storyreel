@@ -6,6 +6,7 @@ from .captions import CaptionStyle, build_ass, chunk_words
 from .pipeline import Video, make_videos
 from .platforms import PLATFORMS, post_text
 from .render import Background, RenderOptions, render
+from .scenes import FolderImages, OpenAIImages, PollinationsImages, Scene, plan_scenes
 from .story import Story, load_story, parse_story, split_parts
 from .timing import Word, align
 from .tts import EdgeTTS, OpenAITTS, SilentTTS, get_tts
@@ -14,6 +15,10 @@ __all__ = [
     "Background",
     "CaptionStyle",
     "EdgeTTS",
+    "FolderImages",
+    "OpenAIImages",
+    "PollinationsImages",
+    "Scene",
     "OpenAITTS",
     "PLATFORMS",
     "RenderOptions",
@@ -29,6 +34,7 @@ __all__ = [
     "load_story",
     "make_videos",
     "parse_story",
+    "plan_scenes",
     "post_text",
     "render",
     "split_parts",

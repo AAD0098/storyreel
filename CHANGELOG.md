@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 - Automatic splitting into parts at sentence boundaries, re-planned with the measured speaking speed.
 - Background video cropped to 9:16 from a random start point, or a generated animated gradient.
 - Background music ducked under the narrator.
+- Animated story mode (`--images`): one picture per scene from a folder, pollinations.ai (free) or
+  OpenAI, animated with zoom / pan camera moves and cross-fades timed to the narration.
 - Post text (titles, captions, hashtags) for TikTok, Instagram Reels and YouTube Shorts.
 - Optional story writing with Anthropic or any OpenAI-compatible API (incl. Ollama).
 - Optional YouTube upload through the official Data API (private by default).
