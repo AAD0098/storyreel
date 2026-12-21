@@ -1,0 +1,125 @@
+"""Story -> one or more finished videos with post text."""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+import unicodedata
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .captions import CaptionStyle, build_ass
+from .platforms import PLATFORMS, post_text, text_for
+from .render import Background, RenderOptions, render
+from .story import Story, sentences, split_parts, wpm_for
+from .tts import TTS, EdgeTTS, Speech
+
+
+@dataclass
+class Video:
+    path: Path
+    part: int
+    parts: int
+    duration: float
+    post: dict[str, str] = field(default_factory=dict)
+
+
+def slugify(text: str, max_len: int = 48) -> str:
+    text = unicodedata.normalize("NFKD", text.replace("ı", "i").replace("İ", "I"))
+    text = text.encode("ascii", "ignore").decode()
+    text = re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()
+    return text[:max_len].rstrip("-") or "story"
+
+
+def _part_text(story: Story, body: str, i: int, n: int, t: dict) -> str:
+    spoken_title = story.title if i == 1 else f"{story.title}. {t['part'].format(n=i)}."
+    intro = (story.hook + " ") if (i == 1 and story.hook) else ""
+    outro = (" " + t["outro"].format(next=i + 1)) if i < n else ""
+    return f"{spoken_title}\n{intro}{body}{outro}"
+
+
+def _plan(story: Story, tts: TTS, seconds: float, tmp: Path, t: dict, on_progress) -> list[Speech]:  # type: ignore[no-untyped-def]
+    """Splits and voices the story. If a voiced part is too long, re-splits with the measured speed."""
+    wpm = wpm_for(story.lang)
+    speeches: list[Speech] = []
+    for attempt in range(3):
+        bodies = split_parts(story.body, seconds, wpm=wpm)
+        n = len(bodies)
+        speeches = []
+        too_long = False
+        for i, body in enumerate(bodies, start=1):
+            if on_progress:
+                on_progress(f"part {i}/{n}: voice")
+            text = _part_text(story, body, i, n, t)
+            sp = tts.synthesize(text, tmp / f"voice{attempt}-{i}")
+            speeches.append(sp)
+            if sp.duration > seconds * 1.08 and len(sentences(body)) > 1 and attempt < 2:
+                measured = len(text.split()) / sp.duration * 60
+                wpm = max(60, int(min(wpm, measured) * 0.95))
+                too_long = True
+                break
+        if not too_long:
+            break
+    return speeches
+
+
+def make_videos(
+    story: Story,
+    out_dir: str | Path = "out",
+    *,
+    platform: str = "all",
+    tts: TTS | None = None,
+    background: Background | None = None,
+    render_options: RenderOptions | None = None,
+    style: CaptionStyle | None = None,
+    part_seconds: float | None = None,
+    on_progress=None,  # type: ignore[no-untyped-def]
+) -> list[Video]:
+    """Renders the story into ready-to-post vertical videos (split into parts if it is long).
+
+    Writes ``<slug>-part<N>.mp4`` plus ``<slug>-part<N>.json`` (titles, captions, hashtags) to ``out_dir``.
+    """
+    if platform not in PLATFORMS:
+        raise ValueError(f"Unknown platform {platform!r}: use one of {', '.join(PLATFORMS)}")
+    tts = tts or EdgeTTS(lang=story.lang)
+    bg = background or Background()
+    opts = render_options or RenderOptions()
+    seconds = part_seconds or PLATFORMS[platform].part_seconds
+    t = text_for(story.lang)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    slug = slugify(story.title)
+    videos: list[Video] = []
+    with tempfile.TemporaryDirectory(prefix="storyreel-") as tmp:
+        speeches = _plan(story, tts, seconds, Path(tmp), t, on_progress)
+        n = len(speeches)
+        for i, speech in enumerate(speeches, start=1):
+            spoken_title = story.title if i == 1 else f"{story.title}. {t['part'].format(n=i)}."
+            n_title = len(spoken_title.split())
+            title_words, words = speech.words[:n_title], speech.words[n_title:]
+            title_until = (title_words[-1].end + 0.2) if title_words else 0.0
+            card = story.title + (f" ({t['part'].format(n=i)})" if n > 1 else "")
+            ass = build_ass(
+                words,
+                width=opts.width,
+                height=opts.height,
+                duration=speech.duration + opts.tail,
+                style=style,
+                title=card,
+                title_until=title_until,
+                lang=story.lang,
+            )
+            if on_progress:
+                on_progress(f"part {i}/{n}: render")
+            path = out / f"{slug}-part{i}.mp4" if n > 1 else out / f"{slug}.mp4"
+            part_opts = RenderOptions(**{**opts.__dict__, "seed": None if opts.seed is None else opts.seed + i})
+            render(speech.audio, ass, path, speech.duration, bg, part_opts)
+            post = post_text(story.title, story.hashtags, story.lang, i, n, platform)
+            video = Video(path, i, n, round(speech.duration + opts.tail, 2), post)
+            path.with_suffix(".json").write_text(
+                json.dumps({**asdict(video), "path": str(path)}, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            videos.append(video)
+    return videos

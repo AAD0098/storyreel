@@ -1,0 +1,140 @@
+"""Builds and runs the ffmpeg command that turns narration + captions + background into a vertical video."""
+
+from __future__ import annotations
+
+import random
+import shutil
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import ffmpeg
+
+#: Colour sets for the generated animated background (used when no background video is given).
+PALETTES = [
+    ["0f0c29", "302b63", "24243e", "6a3093"],
+    ["000428", "004e92", "1cb5e0", "000046"],
+    ["1a2a6c", "b21f1f", "fdbb2d", "1a2a6c"],
+    ["0b486b", "f56217", "3a1c71", "d76d77"],
+    ["134e5e", "71b280", "0f2027", "2c5364"],
+    ["42275a", "734b6d", "141e30", "243b55"],
+]
+
+
+@dataclass
+class Background:
+    """A background video file, or ``None`` for a generated animated gradient."""
+
+    path: Path | None = None
+    #: start at a random point of the file, so every video looks different
+    random_start: bool = True
+    #: darken the background a little so captions stay readable (0 = off)
+    dim: float = 0.08
+
+
+@dataclass
+class RenderOptions:
+    width: int = 1080
+    height: int = 1920
+    fps: int = 30
+    crf: int = 21
+    preset: str = "veryfast"
+    music: Path | None = None
+    music_volume: float = 0.16
+    #: seconds of video after the narration ends
+    tail: float = 0.6
+    seed: int | None = None
+
+
+def build_command(
+    audio: Path,
+    ass_name: str,
+    out: Path,
+    duration: float,
+    bg: Background,
+    opts: RenderOptions,
+    bg_duration: float | None = None,
+) -> list[str]:
+    """Returns ffmpeg arguments (without the executable). ``ass_name`` is relative to the working dir."""
+    rnd = random.Random(opts.seed)
+    w, h, fps = opts.width, opts.height, opts.fps
+    total = duration + opts.tail
+    args: list[str] = []
+
+    if bg.path is None:
+        pal = rnd.choice(PALETTES)
+        colors = ":".join(f"c{i}=0x{c}" for i, c in enumerate(pal))
+        args += ["-f", "lavfi", "-i", f"gradients=s={w}x{h}:r={fps}:n={len(pal)}:{colors}:speed=0.012:seed={rnd.randint(0, 99999)}"]
+    else:
+        if bg_duration is not None and bg_duration > total + 1:
+            start = rnd.uniform(0, bg_duration - total - 0.5) if bg.random_start else 0.0
+            args += ["-ss", f"{start:.2f}"]
+        else:
+            args += ["-stream_loop", "-1"]
+        args += ["-i", str(bg.path)]
+
+    args += ["-i", str(audio)]
+    if opts.music:
+        args += ["-stream_loop", "-1", "-i", str(opts.music)]
+
+    vf = [f"scale={w}:{h}:force_original_aspect_ratio=increase", f"crop={w}:{h}", "setsar=1", f"fps={fps}"]
+    if bg.path is not None and bg.dim > 0:
+        vf.append(f"eq=brightness={-bg.dim:.3f}")
+    vf.append(f"ass={ass_name}")
+    graph = f"[0:v]{','.join(vf)}[v];"
+    if opts.music:
+        graph += (
+            "[1:a]aresample=48000,asplit=2[voice][key];"
+            f"[2:a]aresample=48000,volume={opts.music_volume}[mus];"
+            "[mus][key]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[duck];"
+            "[voice][duck]amix=inputs=2:duration=first:normalize=0,apad[a]"
+        )
+    else:
+        graph += "[1:a]aresample=48000,apad[a]"
+
+    args += [
+        "-filter_complex",
+        graph,
+        "-map",
+        "[v]",
+        "-map",
+        "[a]",
+        "-t",
+        f"{total:.2f}",
+        "-c:v",
+        "libx264",
+        "-preset",
+        opts.preset,
+        "-crf",
+        str(opts.crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-profile:v",
+        "high",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "160k",
+        "-ar",
+        "48000",
+        "-movflags",
+        "+faststart",
+        str(out),
+    ]
+    return args
+
+
+def render(audio: Path, ass_text: str, out: Path, duration: float, bg: Background, opts: RenderOptions) -> Path:
+    out = Path(out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bg_duration = ffmpeg.media_duration(bg.path) if bg.path else None
+    work = Path(tempfile.mkdtemp(prefix="storyreel-"))
+    try:
+        # run inside the temp dir so the subtitle path needs no escaping (Windows drive letters, spaces)
+        (work / "captions.ass").write_text(ass_text, encoding="utf-8")
+        bg_abs = Background(Path(bg.path).resolve(), bg.random_start, bg.dim) if bg.path else bg
+        opts_abs = RenderOptions(**{**opts.__dict__, "music": Path(opts.music).resolve() if opts.music else None})
+        ffmpeg.run(build_command(Path(audio).resolve(), "captions.ass", out, duration, bg_abs, opts_abs, bg_duration), cwd=work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return out

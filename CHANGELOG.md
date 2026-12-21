@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-21
+
+### Added
+
+- `storyreel make | auto | write | demo | voices | upload-youtube` command line.
+- Free Edge neural voices with exact word timings; OpenAI-compatible TTS; silent mode.
+- Word-by-word highlighted captions, pop-in animation, title card and progress bar (ASS subtitles).
+- Automatic splitting into parts at sentence boundaries, re-planned with the measured speaking speed.
+- Background video cropped to 9:16 from a random start point, or a generated animated gradient.
+- Background music ducked under the narrator.
+- Post text (titles, captions, hashtags) for TikTok, Instagram Reels and YouTube Shorts.
+- Optional story writing with Anthropic or any OpenAI-compatible API (incl. Ollama).
+- Optional YouTube upload through the official Data API (private by default).
+- Localised part texts for English, Turkish, German, Spanish, French and Portuguese.
+
+[Unreleased]: https://github.com/z00mggwp/storyreel/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/z00mggwp/storyreel/releases/tag/v0.1.0

@@ -1,0 +1,161 @@
+"""Word-by-word "karaoke" captions, title card and progress bar as an ASS subtitle file."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .timing import Word
+
+
+@dataclass
+class CaptionStyle:
+    font: str = "Arial"
+    size: int = 96
+    color: str = "FFFFFF"  # RRGGBB
+    highlight: str = "FFE400"  # RRGGBB, the word being spoken
+    outline: int = 7
+    shadow: int = 3
+    uppercase: bool = True
+    max_words: int = 3
+    max_chars: int = 15
+    #: vertical position of the caption centre, as a fraction of the height
+    y: float = 0.62
+    pop: bool = True
+    title_size: int = 62
+    progress_bar: bool = True
+    progress_color: str = "FFE400"
+
+
+@dataclass
+class Chunk:
+    words: list[Word] = field(default_factory=list)
+
+    @property
+    def start(self) -> float:
+        return self.words[0].start
+
+    @property
+    def end(self) -> float:
+        return self.words[-1].end
+
+
+def chunk_words(words: list[Word], max_words: int = 3, max_chars: int = 18, max_gap: float = 0.6) -> list[Chunk]:
+    """Groups words into short caption chunks; a sentence end or a pause always starts a new chunk."""
+    chunks: list[Chunk] = []
+    cur = Chunk()
+    for w in words:
+        if cur.words:
+            chars = sum(len(x.text) + 1 for x in cur.words) + len(w.text)
+            prev = cur.words[-1]
+            if (
+                len(cur.words) >= max_words
+                or chars > max_chars
+                or prev.text[-1:] in ".!?…"
+                or (prev.text[-1:] in ",;:" and len(cur.words) >= 2)
+                or w.start - prev.end > max_gap
+            ):
+                chunks.append(cur)
+                cur = Chunk()
+        cur.words.append(w)
+    if cur.words:
+        chunks.append(cur)
+    return chunks
+
+
+def upper(text: str, lang: str = "en") -> str:
+    if lang.startswith(("tr", "az")):
+        text = text.replace("i", "İ").replace("ı", "I")
+    return text.upper()
+
+
+def _ass_color(rgb: str, alpha: str = "00") -> str:
+    rgb = rgb.lstrip("#")
+    return f"&H{alpha}{rgb[4:6]}{rgb[2:4]}{rgb[0:2]}".upper()
+
+
+def _ts(t: float) -> str:
+    t = max(0.0, t)
+    cs = int(round(t * 100))
+    h, cs = divmod(cs, 360000)
+    m, cs = divmod(cs, 6000)
+    s, cs = divmod(cs, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def _esc(text: str) -> str:
+    return text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
+
+
+def build_ass(
+    words: list[Word],
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    duration: float,
+    style: CaptionStyle | None = None,
+    title: str = "",
+    title_until: float = 0.0,
+    lang: str = "en",
+) -> str:
+    """Builds the subtitle file.
+
+    ``words`` are the spoken words to caption (the title's own words should be left out: the
+    title card is shown instead until ``title_until`` seconds).
+    """
+    st = style or CaptionStyle()
+    scale = height / 1920
+    size = round(st.size * scale)
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,{st.font},{size},{_ass_color(st.color)},{_ass_color(st.highlight)},&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,{round(st.outline * scale)},{round(st.shadow * scale)},5,{round(60 * scale)},{round(60 * scale)},0,1
+Style: Title,{st.font},{round(st.title_size * scale)},&H00141414,&H00141414,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,{round(28 * scale)},0,5,{round(90 * scale)},{round(90 * scale)},0,1
+Style: Bar,{st.font},10,{_ass_color(st.progress_color)},{_ass_color(st.progress_color)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    events: list[str] = []
+    cx, cy = width // 2, round(height * st.y)
+    hl = _ass_color(st.highlight)
+    base = _ass_color(st.color)
+
+    if title and title_until > 0:
+        t = _esc(title)
+        events.append(
+            f"Dialogue: 2,{_ts(0)},{_ts(title_until)},Title,,0,0,0,,"
+            f"{{\\an5\\pos({cx},{round(height * 0.42)})\\fad(0,150)\\fscx90\\fscy90\\t(0,120,\\fscx100\\fscy100)}}{t}"
+        )
+
+    chunks = chunk_words(words, st.max_words, st.max_chars)
+    for i, ch in enumerate(chunks):
+        nxt = chunks[i + 1].start if i + 1 < len(chunks) else duration
+        # keep the caption on screen through short pauses so the screen never flashes empty
+        chunk_end = nxt if nxt - ch.end < 1.5 else ch.end + 0.3
+        texts = [_esc(upper(w.text, lang) if st.uppercase else w.text) for w in ch.words]
+        for j, w in enumerate(ch.words):
+            start = w.start if j else ch.start
+            end = ch.words[j + 1].start if j + 1 < len(ch.words) else chunk_end
+            if end <= start:
+                continue
+            parts = [f"{{\\c{hl}}}{t}{{\\c{base}}}" if k == j else t for k, t in enumerate(texts)]
+            anim = "\\fscx82\\fscy82\\t(0,90,\\fscx100\\fscy100)" if st.pop and j == 0 else ""
+            events.append(f"Dialogue: 1,{_ts(start)},{_ts(end)},Caption,,0,0,0,,{{\\an5\\pos({cx},{cy}){anim}}}{' '.join(parts)}")
+
+    if st.progress_bar and duration > 0:
+        bar_h = max(6, round(12 * scale))
+        y0 = height - bar_h
+        ms = int(duration * 1000)
+        events.append(
+            f"Dialogue: 0,{_ts(0)},{_ts(duration)},Bar,,0,0,0,,"
+            f"{{\\an7\\pos(0,0)\\clip(0,{y0},0,{height})\\t(0,{ms},\\clip(0,{y0},{width},{height}))\\p1}}"
+            f"m 0 {y0} l {width} {y0} l {width} {height} l 0 {height}{{\\p0}}"
+        )
+    return header + "\n".join(events) + "\n"

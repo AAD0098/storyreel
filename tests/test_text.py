@@ -1,0 +1,149 @@
+import json
+
+import pytest
+
+from storyreel.captions import CaptionStyle, build_ass, chunk_words, upper
+from storyreel.llm import parse_json_reply
+from storyreel.pipeline import slugify
+from storyreel.platforms import post_text
+from storyreel.story import parse_story, sentences, split_parts
+from storyreel.timing import Word, align, estimate
+
+
+def W(text, s, e):
+    return Word(text, s, e)
+
+
+# ---------------------------------------------------------------- story
+
+
+def test_parse_plain_text_first_line_is_title():
+    s = parse_story("My title\n\nFirst sentence. Second one.")
+    assert s.title == "My title"
+    assert s.body == "First sentence. Second one."
+
+
+def test_parse_headers_and_markdown():
+    s = parse_story("Başlık: Gece\nKanca: Kapı çaldı.\nEtiketler: #korku, gece\n\nHikaye burada.", lang="tr")
+    assert (s.title, s.hook, s.hashtags, s.body) == ("Gece", "Kapı çaldı.", ["korku", "gece"], "Hikaye burada.")
+    assert parse_story("# Hello\nBody.").title == "Hello"
+
+
+def test_parse_json():
+    s = parse_story(json.dumps({"title": "T", "hook": "H", "story": "B.", "hashtags": ["#a", "a", "b"]}))
+    assert (s.title, s.hook, s.body, s.hashtags) == ("T", "H", "B.", ["a", "b"])
+
+
+def test_parse_empty_raises():
+    with pytest.raises(ValueError):
+        parse_story("Only a title")
+
+
+def test_sentences_split_on_punctuation_and_quotes():
+    assert sentences('He said "stop." Then? Yes! Done…  ok') == ['He said "stop."', "Then?", "Yes!", "Done…", "ok"]
+
+
+def test_split_parts_keeps_short_story_whole():
+    assert split_parts("One. Two. Three.", 60) == ["One. Two. Three."]
+
+
+def test_split_parts_balances_and_respects_sentences():
+    body = " ".join(f"Sentence number {i} has exactly seven words." for i in range(60))  # 420 words
+    parts = split_parts(body, 60, wpm=160)  # budget: (60 - 6) s at 160 wpm = 144 words
+    assert len(parts) == 3
+    assert all(p.endswith(".") for p in parts)
+    sizes = [len(p.split()) for p in parts]
+    assert max(sizes) <= 144
+    assert max(sizes) - min(sizes) <= 14
+    assert " ".join(parts) == body
+
+
+# ---------------------------------------------------------------- timing
+
+
+def test_align_restores_punctuation_and_case():
+    spoken = [W("hello", 0, 0.3), W("world", 0.3, 0.6), W("its", 0.8, 1.0), W("me", 1.0, 1.2)]
+    out = align("Hello, world! It's me.", spoken)
+    assert [w.text for w in out] == ["Hello,", "world!", "It's", "me."]
+    assert out[2].start == 0.8
+
+
+def test_align_merges_split_tokens_and_skips_unspoken():
+    spoken = [W("it", 0, 0.2), W("costs", 0.2, 0.5), W("3", 0.5, 0.7), W("5", 0.7, 0.9), W("dollars", 0.9, 1.3)]
+    out = align("It costs 3.5 — dollars", spoken)
+    assert [(w.text, w.end) for w in out] == [("It", 0.2), ("costs", 0.5), ("3.5", 0.9), ("dollars", 1.3)]
+
+
+def test_align_unknown_words_keep_tts_text():
+    out = align("Hello there", [W("hello", 0, 1), W("um", 1, 1.2), W("there", 1.2, 1.5)])
+    assert [w.text for w in out] == ["Hello", "um", "there"]
+
+
+def test_estimate_is_monotonic_with_pauses():
+    ws = estimate("Hi. This is a longer sentence, with a comma.")
+    assert all(a.end <= b.start for a, b in zip(ws, ws[1:]))
+    assert ws[1].start - ws[0].end >= 0.3  # pause after "Hi."
+
+
+# ---------------------------------------------------------------- captions
+
+
+def test_chunk_words_breaks_on_size_punctuation_and_pause():
+    ws = estimate("one two three four. five six")
+    ws[-1].start += 2  # long pause before "six"
+    chunks = [" ".join(w.text for w in c.words) for c in chunk_words(ws, max_words=3, max_chars=30)]
+    assert chunks == ["one two three", "four.", "five", "six"]
+
+
+def test_turkish_uppercase():
+    assert upper("istanbul ılık", "tr") == "İSTANBUL ILIK"
+    assert upper("istanbul", "en") == "ISTANBUL"
+
+
+def test_build_ass_highlights_each_word_and_draws_title_and_bar():
+    ws = [W("hello", 1.0, 1.4), W("big", 1.4, 1.7), W("world.", 1.7, 2.2)]
+    ass = build_ass(ws, duration=3.0, title="My {title}", title_until=1.0, style=CaptionStyle(highlight="FF0000", max_chars=20))
+    assert "PlayResX: 1080" in ass and "PlayResY: 1920" in ass
+    lines = [ln for ln in ass.splitlines() if ln.startswith("Dialogue: 1")]
+    assert len(lines) == 3
+    assert "{\\c&H000000FF&}" not in ass  # colour format check below
+    assert "{\\c&H000000FF}HELLO{\\c&H00FFFFFF} BIG WORLD." in lines[0]
+    assert "HELLO {\\c&H000000FF}BIG{\\c&H00FFFFFF} WORLD." in lines[1]
+    assert lines[0].startswith("Dialogue: 1,0:00:01.00,0:00:01.40")
+    assert "My (title)" in ass  # braces escaped
+    assert "Dialogue: 2,0:00:00.00,0:00:01.00,Title" in ass
+    assert "\\clip(0,1908,0,1920)\\t(0,3000,\\clip(0,1908,1080,1920))" in ass
+
+
+def test_build_ass_scales_to_size_and_options():
+    ass = build_ass([W("a", 0, 1)], width=540, height=960, duration=1, style=CaptionStyle(uppercase=False, progress_bar=False))
+    assert "Style: Caption,Arial,48," in ass
+    assert "Bar,,0" not in ass
+    assert "}a" in ass
+
+
+# ---------------------------------------------------------------- platforms / misc
+
+
+def test_post_text_per_platform():
+    p = post_text("A very good story", ["#Wholesome", "storytime"], "en", 1, 2, "all")
+    assert p["tiktok_caption"].startswith("A very good story (Part 1)\nFollow for part 2")
+    assert "#Wholesome #storytime #story #fyp" in p["tiktok_caption"]
+    assert p["shorts_title"] == "A very good story (Part 1) #shorts"
+    assert "reels_caption" in p
+    only = post_text("T", [], "tr", 2, 2, "tiktok")
+    assert set(only) == {"tiktok_caption", "hashtags"}
+    assert "takip" not in only["tiktok_caption"]  # last part has no "follow for next"
+
+
+def test_shorts_title_is_limited():
+    assert len(post_text("x" * 300, [], "en", 1, 1, "shorts")["shorts_title"]) <= 100
+
+
+def test_slugify():
+    assert slugify("Komşum her sabah İstanbul'da!") == "komsum-her-sabah-istanbul-da"
+    assert slugify("!!!") == "story"
+
+
+def test_parse_json_reply_tolerates_fences():
+    assert parse_json_reply('Sure!\n```json\n{"title": "x"}\n```') == {"title": "x"}

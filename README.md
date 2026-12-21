@@ -1,0 +1,165 @@
+﻿# storyreel
+
+[![CI](https://github.com/z00mggwp/storyreel/actions/workflows/ci.yml/badge.svg)](https://github.com/z00mggwp/storyreel/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/storyreel.svg)](https://pypi.org/project/storyreel/)
+![Python](https://img.shields.io/pypi/pyversions/storyreel)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
+**Turn a story into ready-to-post vertical videos for TikTok, Instagram Reels and YouTube Shorts — with one command.**
+
+Natural AI voice, word-by-word highlighted captions, a title card, a progress bar, your background
+video, background music that ducks under the voice, automatic *Part 1 / Part 2* splitting, and a
+caption + hashtags file for every platform. Free voices, no API key, no video editor.
+
+![storyreel output: title card, word-by-word captions, progress bar](docs/preview.jpg)
+
+```bash
+pip install storyreel
+storyreel demo                      # renders a sample story into ./out — nothing else needed
+storyreel make my-story.txt --bg minecraft-parkour.mp4 --music lofi.mp3
+storyreel auto "a babysitter finds a door that wasn't there yesterday" --lang en   # LLM writes it
+```
+
+## Features
+
+- 🎙️ **Free, natural voices** in 70+ languages (Microsoft Edge neural voices, no key needed), or OpenAI TTS
+- 💬 **Viral-style captions**: big bold words, the spoken word highlighted, pop-in animation,
+  exact word timing from the voice engine — no Whisper, no GPU
+- 🪪 **Title card** while the title is read, **progress bar** that keeps people watching
+- ✂️ **Automatic parts**: long stories are split at sentence boundaries into *Part 1, 2, 3…* that fit
+  the platform, each ending with "Part 2 is on my profile"
+- 🎮 **Any background**: your gameplay / satisfying / nature clip is cropped to 9:16 and starts at a
+  random point each time, so no two videos look the same. No clip? An animated gradient is generated
+- 🎵 **Music ducking**: background music gets quieter whenever the narrator speaks
+- 📝 **Post text**: title, caption and hashtags for TikTok, Reels and Shorts saved next to every video
+- 🤖 **Optional LLM writer**: Claude, OpenAI, or any OpenAI-compatible server (Ollama, Groq, OpenRouter…)
+- ⬆️ **Optional YouTube upload** through the official API (private by default)
+- 🌍 **Multilingual**: English, Turkish (correct `İ/ı` capitalisation), German, Spanish, French, Portuguese…
+- 📦 ffmpeg is bundled through `imageio-ffmpeg` — `pip install` is the whole setup
+
+## Story file
+
+Plain text — the first line is the title:
+
+```text
+My neighbor kept leaving notes on my door. Then I read the last one.
+
+For three weeks, someone left a yellow sticky note on my door every single morning.
+The first one just said: your plant needs water...
+```
+
+Optional headers: `Title:`, `Hook:` (spoken right after the title), `Tags:`. JSON works too:
+`{"title": "...", "hook": "...", "story": "...", "hashtags": ["..."]}`.
+
+## Commands
+
+```bash
+storyreel make STORY.txt [options]     # story file -> videos
+storyreel auto "TOPIC" [options]       # LLM writes an original story -> videos
+storyreel write "TOPIC" -o story.json  # only write the story, to edit it first
+storyreel demo [--lang tr]             # built-in sample story
+storyreel voices --lang en             # list voices
+storyreel upload-youtube out/video.mp4 # upload (private) with title/description from the .json
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `--lang` | `en` | story language (`tr`, `de`, `es`, `fr`, `pt`, …) — picks a native voice |
+| `--voice` | per language | e.g. `en-US-AvaMultilingualNeural`, `tr-TR-EmelNeural` |
+| `--rate` | `+8%` | speaking speed; storytime videos usually sound best at `+5%`…`+15%` |
+| `--bg` | gradient | background video file |
+| `--music`, `--music-volume` | – , `0.16` | background music, ducked under the voice |
+| `--platform` | `all` | `tiktok`, `reels`, `shorts` or `all` (58 s parts that fit everywhere) |
+| `--part-seconds` | per platform | max length of one part |
+| `--highlight`, `--caption-color`, `--font` | `FFE400`, `FFFFFF`, `Arial` | caption look |
+| `--words-per-caption` | `3` | 1 = one word at a time (very fast style) |
+| `--no-upper`, `--no-progress-bar` | | |
+| `--size` | `1080x1920` | |
+| `--tts` | `edge` | `edge` (free), `openai` (needs `OPENAI_API_KEY`), `silent` (captions only) |
+
+Output per part: `title-part1.mp4` (H.264/AAC, 1080×1920, 30 fps, fast-start) and `title-part1.json`:
+
+```json
+{
+  "part": 1, "parts": 2, "duration": 42.1,
+  "post": {
+    "tiktok_caption": "My neighbor kept leaving notes... (Part 1)\nFollow for part 2 👀\n\n#storytime #wholesome ...",
+    "shorts_title": "My neighbor kept leaving notes on my door. Then I read the last one. (Part 1) #shorts",
+    "reels_caption": "...", "shorts_caption": "...", "hashtags": "#storytime #wholesome ..."
+  }
+}
+```
+
+## Let an LLM write the story
+
+```bash
+export ANTHROPIC_API_KEY=...      # or OPENAI_API_KEY=...
+storyreel auto "my roommate has been paying my rent without telling me" --words 250
+
+# free & local with Ollama
+export OPENAI_BASE_URL=http://localhost:11434/v1 STORYREEL_MODEL=llama3.1
+storyreel auto "a lighthouse keeper receives a letter from 1952" --lang en
+```
+
+The prompt asks for an original, fictional story with a strong first-sentence hook and a twist.
+Read it before posting — you are the author.
+
+## Python API
+
+```python
+from pathlib import Path
+from storyreel import Story, make_videos, EdgeTTS, Background, RenderOptions, CaptionStyle
+
+story = Story(title="I found my own name in a 1970s yearbook", body="It was my grandma's attic...", lang="en")
+videos = make_videos(
+    story,
+    "out",
+    platform="tiktok",
+    tts=EdgeTTS(voice="en-US-AndrewMultilingualNeural", rate="+10%"),
+    background=Background(Path("gameplay.mp4")),
+    render_options=RenderOptions(music=Path("music.mp3")),
+    style=CaptionStyle(highlight="00E5FF", max_words=2),
+)
+for v in videos:
+    print(v.path, v.duration, v.post["tiktok_caption"])
+```
+
+## YouTube upload (optional)
+
+```bash
+pip install "storyreel[youtube]"
+storyreel upload-youtube out/my-story-part1.mp4 --privacy private
+```
+
+Create an OAuth client (type *Desktop app*) in Google Cloud Console with the YouTube Data API v3
+enabled and save it as `client_secret.json`. The first run opens a browser to sign in. Videos are
+uploaded as **private** and marked as containing synthetic media; review them in YouTube Studio
+and publish. TikTok and Instagram only allow API posting for approved apps, so for those upload
+the `.mp4` and paste the caption from the `.json`.
+
+## Doing it right
+
+- **Use your own stories, or an LLM-written original.** Reposting other people's posts (e.g. Reddit)
+  or copyrighted text is not OK and gets accounts struck.
+- **Use backgrounds and music you have the rights to** — your own gameplay recordings, royalty-free
+  libraries (Pexels, Pixabay), or the music library inside each app.
+- **Label AI content** where the platform asks you to (TikTok, YouTube and Instagram all have a toggle).
+- Platforms reduce reach for mass-produced, repetitive uploads. A few good stories beat a hundred
+  generic ones — the tool makes the editing fast, the story still has to be good.
+
+## How it works
+
+1. The story is split into parts by sentence, using the measured speaking speed of the voice.
+2. The voice engine returns audio **and** the time of every word; words are re-aligned to your text
+   to keep punctuation.
+3. Captions, title card and progress bar are written as an ASS subtitle file.
+4. One ffmpeg pass crops the background to 9:16, burns the subtitles, mixes and ducks the audio.
+
+## Contributing
+
+New caption styles, languages, voice engines and platform presets are very welcome — see
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](https://github.com/z00mggwp/storyreel/labels/good%20first%20issue).
+
+## License
+
+MIT. The sample stories in `storyreel/samples.py` were written for this project and are free to use.

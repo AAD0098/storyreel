@@ -1,0 +1,17 @@
+name: Feature request
+description: A caption style, language, voice engine, platform preset...
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like storyreel to do?
+      description: Links to example videos of the style you mean are welcome.
+    validations:
+      required: true
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to open a PR for this

@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "storyreel"
+dynamic = ["version"]
+description = "Turn stories into viral-style vertical videos for TikTok, Instagram Reels and YouTube Shorts: AI voice, word-by-word captions, title card, background video, auto parts. Free voices, no API key needed."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "z00mggwp" }]
+requires-python = ">=3.9"
+keywords = [
+  "tiktok", "youtube-shorts", "instagram-reels", "reels", "shorts", "short-video", "video-generator",
+  "story", "storytime", "reddit-stories", "tts", "text-to-speech", "subtitles", "captions",
+  "ffmpeg", "automation", "faceless", "ai", "content-creation",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+  "edge-tts>=7.0",
+  "imageio-ffmpeg>=0.5",
+]
+
+[project.optional-dependencies]
+youtube = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.0"]
+
+[project.scripts]
+storyreel = "storyreel.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/z00mggwp/storyreel"
+Issues = "https://github.com/z00mggwp/storyreel/issues"
+Changelog = "https://github.com/z00mggwp/storyreel/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/storyreel/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/storyreel"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["UP007", "UP045", "E501"]
+
+[tool.mypy]
+python_version = "3.9"
+ignore_missing_imports = true
