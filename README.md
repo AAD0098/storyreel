@@ -81,6 +81,10 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--size` | `1080x1920` | |
 | `--tts` | `edge` | `edge` (free), `openai` (needs `OPENAI_API_KEY`), `silent` (captions only) |
 
+Each video includes a UTF-8 `.srt` file with the same base name (for example, `title-part1.srt`).
+Upload it separately for selectable subtitles. It includes the spoken title and one cue per caption chunk,
+with the original casing and punctuation.
+
 Output per part: `title-part1.mp4` (H.264/AAC, 1080×1920, 30 fps, fast-start) and `title-part1.json`:
 
 ```json

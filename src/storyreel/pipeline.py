@@ -10,7 +10,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from .captions import CaptionStyle, build_ass
+from .captions import CaptionStyle, build_ass, build_srt
 from .platforms import PLATFORMS, post_text, text_for
 from .render import Background, RenderOptions, render
 from .scenes import DEFAULT_VISUAL_STYLE, ImageSource, plan_scenes, render_scenes, scene_prompt
@@ -86,7 +86,7 @@ def make_videos(
     With ``images`` (a folder or an image generator) the background is an animation: one picture per
     scene of about ``scene_seconds``, with slow zoom / pan moves and cross-fades, instead of ``background``.
 
-    Writes ``<slug>-part<N>.mp4`` plus ``<slug>-part<N>.json`` (titles, captions, hashtags) to ``out_dir``.
+    Writes each MP4 with matching SRT subtitles and JSON post metadata to ``out_dir``.
     """
     if platform not in PLATFORMS:
         raise ValueError(f"Unknown platform {platform!r}: use one of {', '.join(PLATFORMS)}")
@@ -146,6 +146,7 @@ def make_videos(
             if on_progress:
                 on_progress(f"part {i}/{n}: render")
             render(speech.audio, ass, path, speech.duration, part_bg, part_opts)
+            path.with_suffix(".srt").write_text(build_srt(words, title_words=title_words, style=style), encoding="utf-8")
             post = post_text(story.title, story.hashtags, story.lang, i, n, platform)
             video = Video(path, i, n, round(speech.duration + opts.tail, 2), post)
             path.with_suffix(".json").write_text(
