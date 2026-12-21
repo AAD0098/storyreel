@@ -129,7 +129,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("demo", help="render a built-in sample story (no files needed)")
     _common(p)
 
-    p = sub.add_parser("voices", help="list Edge TTS voices")
+    p = sub.add_parser("voices", help="list or preview Edge TTS voices")
+    p.add_argument("--preview", nargs=2, metavar=("VOICE", "TEXT"), help="save a spoken sample to preview.mp3")
     p.add_argument("--lang", default=None, help="filter by language, e.g. tr or en-US")
 
     p = sub.add_parser("upload-youtube", help="upload a rendered video to YouTube (private by default)")
@@ -167,10 +168,28 @@ def main(argv: list[str] | None = None) -> int:
             videos = _render(story, a)
             videos[0].path.with_name("story.json").write_text(data, encoding="utf-8")
     elif a.cmd == "voices":
-        from .tts import list_voices
+        from tempfile import TemporaryDirectory
 
-        for v in list_voices(a.lang):
+        from .tts import EdgeTTS, list_voices
+
+        if a.preview:
+            voice, text = a.preview
+            target = Path("preview.mp3")
+            # Edge streams to disk, so a failed request must not truncate the previous sample.
+            with TemporaryDirectory(dir=target.parent) as folder:
+                sample = Path(folder) / target.name
+                EdgeTTS(voice=voice).synthesize(text, sample)
+                sample.replace(target)
+            print(f"Saved {target}")
+            return 0
+
+        voices = list_voices(a.lang)
+        for v in voices:
             print(f"{v['ShortName']:40} {v['Gender']:7} {v['Locale']}")
+        if voices:
+            print(f'Example: storyreel voices --preview {voices[0]["ShortName"]} "Once upon a time..."')
+        else:
+            print("No matching voices found.")
     elif a.cmd == "upload-youtube":
         from .youtube import upload
 
