@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Add `--tts elevenlabs` for narration with word timings derived from character alignment.
+
 - Add `--style hype` for larger, individually highlighted words that pop from 70% to full size.
 - Show a short line at the top of each video throughout playback with `--top-text`.
 - Pass a folder to `--bg` to pick a random clip per part. Use `--seed` for repeatable choices.

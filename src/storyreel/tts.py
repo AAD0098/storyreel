@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import math
 import os
 import struct
+import urllib.parse
 import urllib.request
 import wave
 from dataclasses import dataclass
@@ -98,6 +101,66 @@ class OpenAITTS:
         return Speech(out, words, duration)
 
 
+def _elevenlabs_words(alignment: dict) -> list[Word]:
+    chars = alignment["characters"]
+    starts = alignment["character_start_times_seconds"]
+    ends = alignment["character_end_times_seconds"]
+    if not len(chars) == len(starts) == len(ends):
+        raise ValueError("Mismatched character timings")
+
+    words: list[Word] = []
+    token: list[str] = []
+    start = 0.0
+    for i, char in enumerate(chars):
+        if not math.isfinite(starts[i]) or not math.isfinite(ends[i]) or not 0 <= starts[i] <= ends[i]:
+            raise ValueError("Invalid character timing")
+        if char.isspace():
+            if token:
+                words.append(Word("".join(token), start, ends[i - 1]))
+                token.clear()
+        else:
+            if not token:
+                start = starts[i]
+            token.append(char)
+    if token:
+        words.append(Word("".join(token), start, ends[-1]))
+    return words
+
+
+class ElevenLabsTTS:
+    """Use the original character alignment to keep punctuation and written numbers."""
+
+    def __init__(self, voice: str | None = None) -> None:
+        if not voice:
+            raise ValueError("Pass an ElevenLabs voice ID with --voice.")
+        self.voice = voice
+        self.api_key = os.environ.get("ELEVENLABS_API_KEY", "")
+        if not self.api_key:
+            raise RuntimeError("Set ELEVENLABS_API_KEY to use the elevenlabs voice backend.")
+
+    def synthesize(self, text: str, out: Path) -> Speech:
+        voice = urllib.parse.quote(self.voice, safe="")
+        req = urllib.request.Request(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128",
+            data=json.dumps({"text": text, "model_id": "eleven_multilingual_v2"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        req.add_unredirected_header("xi-api-key", self.api_key)
+        with urllib.request.urlopen(req, timeout=120) as response:
+            try:
+                data = json.load(response)
+                audio = base64.b64decode(data["audio_base64"], validate=True)
+                words = _elevenlabs_words(data["alignment"])
+                if not audio or not words:
+                    raise ValueError("Empty speech")
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                raise RuntimeError("ElevenLabs returned invalid audio or character timings.") from exc
+
+        out = Path(out).with_suffix(".mp3")
+        out.write_bytes(audio)
+        return Speech(out, words, words[-1].end + 0.15)
+
+
 class SilentTTS:
     """Writes silence with estimated timings. For previews, tests and caption-only videos."""
 
@@ -139,11 +202,13 @@ def get_tts(name: str, *, voice: str | None = None, lang: str = "en", rate: str 
     name = name.lower()
     if name == "edge":
         return EdgeTTS(voice, lang=lang, rate=rate)
+    if name == "elevenlabs":
+        return ElevenLabsTTS(voice)
     if name == "openai":
         return OpenAITTS(voice or "onyx")
     if name in ("silent", "none"):
         return SilentTTS()
-    raise ValueError(f"Unknown voice backend {name!r} (use edge, openai or silent)")
+    raise ValueError(f"Unknown voice backend {name!r} (use edge, elevenlabs, openai or silent)")
 
 
 async def _list_voices() -> list[dict]:
