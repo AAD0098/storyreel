@@ -25,6 +25,13 @@ class CaptionStyle:
     progress_bar: bool = True
     progress_color: str = "FFE400"
     top_text: str = ""
+    pop_start: int = 82  # percentage of the final caption size
+
+
+CAPTION_PRESETS = {
+    "default": CaptionStyle(),
+    "hype": CaptionStyle(size=120, max_words=1, pop_start=70),
+}
 
 
 @dataclass
@@ -167,6 +174,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             f"{{\\an5\\pos({cx},{round(height * 0.42)})\\fad(0,150)\\fscx90\\fscy90\\t(0,120,\\fscx100\\fscy100)}}{t}"
         )
 
+    pop = f"\\fscx{st.pop_start}\\fscy{st.pop_start}\\t(0,90,\\fscx100\\fscy100)"
     chunks = chunk_words(words, st.max_words, st.max_chars)
     for i, ch in enumerate(chunks):
         nxt = chunks[i + 1].start if i + 1 < len(chunks) else duration
@@ -179,7 +187,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if end <= start:
                 continue
             parts = [f"{{\\c{hl}}}{t}{{\\c{base}}}" if k == j else t for k, t in enumerate(texts)]
-            anim = "\\fscx82\\fscy82\\t(0,90,\\fscx100\\fscy100)" if st.pop and j == 0 else ""
+            anim = pop if st.pop and j == 0 else ""
             events.append(f"Dialogue: 1,{_ts(start)},{_ts(end)},Caption,,0,0,0,,{{\\an5\\pos({cx},{cy}){anim}}}{' '.join(parts)}")
 
     if st.progress_bar and duration > 0:

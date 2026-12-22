@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from storyreel.captions import CaptionStyle, build_ass, chunk_words, upper
+from storyreel.captions import CAPTION_PRESETS, CaptionStyle, build_ass, build_srt, chunk_words, upper
 from storyreel.llm import parse_json_reply
 from storyreel.pipeline import slugify
 from storyreel.platforms import post_text
@@ -113,6 +113,21 @@ def test_build_ass_highlights_each_word_and_draws_title_and_bar():
     assert "My (title)" in ass  # braces escaped
     assert "Dialogue: 2,0:00:00.00,0:00:01.00,Title" in ass
     assert "\\clip(0,1908,0,1920)\\t(0,3000,\\clip(0,1908,1080,1920))" in ass
+
+
+def test_hype_highlights_and_pops_each_word_separately():
+    words = [W("one", 0, 0.4), W("two", 0.4, 0.8)]
+    style = CAPTION_PRESETS["hype"]
+    ass = build_ass(words, duration=1, style=style)
+    assert "Style: Caption,Arial,120," in ass
+    first, second = [line for line in ass.splitlines() if line.startswith("Dialogue: 1,")]
+    assert r"{\c&H0000E4FF}ONE" in first and "TWO" not in first
+    assert r"{\c&H0000E4FF}TWO" in second and "ONE" not in second
+    for line in (first, second):
+        assert r"\fscx70\fscy70\t(0,90,\fscx100\fscy100)" in line
+    assert build_srt(words, style=style).count("-->") == 2
+    assert build_srt(words).count("-->") == 1
+    assert build_ass(words, duration=1, style=CAPTION_PRESETS["default"]) == build_ass(words, duration=1)
 
 
 def test_top_text_spans_the_video_and_escapes_ass_markup():
