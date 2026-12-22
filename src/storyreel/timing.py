@@ -12,6 +12,7 @@ class Word:
     text: str
     start: float
     end: float
+    emphasized: bool = False
 
 
 def _norm(s: str) -> str:
