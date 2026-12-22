@@ -53,6 +53,9 @@ The first one just said: your plant needs water...
 Optional headers: `Title:`, `Hook:` (spoken right after the title), `Tags:`. JSON works too:
 `{"title": "...", "hook": "...", "story": "...", "hashtags": ["..."]}`.
 
+Wrap a single word in asterisks in the hook or body (`I would *never* do that.`) to show it in red
+and 15% larger in the video captions. Speech, title cards and SRT subtitles omit the markers.
+
 ## Commands
 
 ```bash

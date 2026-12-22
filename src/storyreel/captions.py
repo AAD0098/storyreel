@@ -163,6 +163,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     cx, cy = width // 2, round(height * st.y)
     hl = _ass_color(st.highlight)
     base = _ass_color(st.color)
+    red = _ass_color("FF3333")
 
     if top_text and duration > 0:
         events.append(f"Dialogue: 3,{_ts(0)},{_ts(duration)},TopText,,0,0,0,,{_esc(top_text)}")
@@ -186,7 +187,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             end = ch.words[j + 1].start if j + 1 < len(ch.words) else chunk_end
             if end <= start:
                 continue
-            parts = [f"{{\\c{hl}}}{t}{{\\c{base}}}" if k == j else t for k, t in enumerate(texts)]
+            parts = []
+            for k, t in enumerate(texts):
+                if ch.words[k].emphasized:
+                    t = f"{{\\c{red}\\fs{round(size * 1.15)}}}{t}{{\\c{base}\\fs{size}}}"
+                elif k == j:
+                    t = f"{{\\c{hl}}}{t}{{\\c{base}}}"
+                parts.append(t)
             anim = pop if st.pop and j == 0 else ""
             events.append(f"Dialogue: 1,{_ts(start)},{_ts(end)},Caption,,0,0,0,,{{\\an5\\pos({cx},{cy}){anim}}}{' '.join(parts)}")
 

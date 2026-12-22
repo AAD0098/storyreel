@@ -8,6 +8,7 @@ import re
 import tempfile
 import unicodedata
 from dataclasses import asdict, dataclass, field, replace
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from .captions import CaptionStyle, build_ass, build_srt
@@ -41,6 +42,9 @@ def _part_text(story: Story, body: str, i: int, n: int, t: dict) -> str:
     return f"{spoken_title}\n{intro}{body}{outro}"
 
 
+_EMPHASIS = re.compile(r"(?<![\w*])\*([^\s*]+)\*(?![\w*])")
+
+
 def _plan(story: Story, tts: TTS, seconds: float, tmp: Path, t: dict, on_progress) -> list[Speech]:  # type: ignore[no-untyped-def]
     """Splits and voices the story. If a voiced part is too long, re-splits with the measured speed."""
     wpm = wpm_for(story.lang)
@@ -54,7 +58,16 @@ def _plan(story: Story, tts: TTS, seconds: float, tmp: Path, t: dict, on_progres
             if on_progress:
                 on_progress(f"part {i}/{n}: voice")
             text = _part_text(story, body, i, n, t)
-            sp = tts.synthesize(text, tmp / f"voice{attempt}-{i}")
+            spoken = _EMPHASIS.sub(r"\1", text)
+            sp = tts.synthesize(spoken, tmp / f"voice{attempt}-{i}")
+            if spoken != text:
+                # Match occurrences, even when the voice skips a token.
+                original, clean = text.split(), spoken.split()
+                matches = SequenceMatcher(None, clean, [w.text for w in sp.words], autojunk=False)
+                for src, dst, length in matches.get_matching_blocks():
+                    for offset in range(length):
+                        if original[src + offset] != clean[src + offset]:
+                            sp.words[dst + offset].emphasized = True
             speeches.append(sp)
             if sp.duration > seconds * 1.08 and len(sentences(body)) > 1 and attempt < 2:
                 measured = len(text.split()) / sp.duration * 60
@@ -104,6 +117,7 @@ def make_videos(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    story = replace(story, title=_EMPHASIS.sub(r"\1", story.title))
     slug = slugify(story.title)
     videos: list[Video] = []
     image_index = 0
