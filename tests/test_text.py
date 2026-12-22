@@ -5,7 +5,7 @@ import pytest
 from storyreel.captions import CAPTION_PRESETS, CaptionStyle, build_ass, build_srt, chunk_words, upper
 from storyreel.llm import parse_json_reply
 from storyreel.pipeline import slugify
-from storyreel.platforms import post_text
+from storyreel.platforms import post_text, text_for
 from storyreel.story import parse_story, sentences, split_parts
 from storyreel.timing import Word, align, estimate
 
@@ -165,6 +165,22 @@ def test_post_text_per_platform():
     only = post_text("T", [], "tr", 2, 2, "tiktok")
     assert set(only) == {"tiktok_caption", "hashtags"}
     assert "takip" not in only["tiktok_caption"]  # last part has no "follow for next"
+
+
+def test_localized_multipart_posts_and_outros():
+    cases = [
+        ("it-IT", "Parte", "Seguimi per la parte 2", "La parte 2 è sul mio profilo.", "#storie"),
+        ("ar-EG", "الجزء", "تابعني لمشاهدة الجزء 2", "الجزء 2 على صفحتي الشخصية.", "#قصص"),
+        ("ru-RU", "Часть", "Подпишись, чтобы увидеть часть 2", "Часть 2 у меня в профиле.", "#истории"),
+    ]
+    for lang, label, follow, outro, tag in cases:
+        first = post_text("T", [], lang, 1, 2, "all")
+        assert first["shorts_title"] == f"T ({label} 1) #shorts"
+        assert first["tiktok_caption"].startswith(f"T ({label} 1)\n{follow} 👀")
+        assert tag in first["hashtags"].split()
+        assert text_for(lang)["outro"].format(next=2) == outro
+        last = post_text("T", [], lang, 2, 2, "reels")
+        assert last["reels_caption"].startswith(f"T ({label} 2)\n\n#")
 
 
 def test_shorts_title_is_limited():

@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Localize multipart narration, post captions and default hashtags for Italian, Arabic and Russian.
 - Emphasize `*marked*` words in video captions without reading the markers aloud.
 - Add `--tts elevenlabs` for narration with word timings derived from character alignment.
 - Add `--style hype` for larger, individually highlighted words that pop from 70% to full size.

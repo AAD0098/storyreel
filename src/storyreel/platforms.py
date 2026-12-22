@@ -60,6 +60,24 @@ TEXT = {
         "follow": "Me segue para a parte {next}",
         "tags": ["historia", "storytime", "fyp"],
     },
+    "it": {
+        "part": "Parte {n}",
+        "outro": "La parte {next} è sul mio profilo.",
+        "follow": "Seguimi per la parte {next}",
+        "tags": ["storytime", "storie", "perte"],
+    },
+    "ar": {
+        "part": "الجزء {n}",
+        "outro": "الجزء {next} على صفحتي الشخصية.",
+        "follow": "تابعني لمشاهدة الجزء {next}",
+        "tags": ["قصص", "حكايات", "ستوري_تايم"],
+    },
+    "ru": {
+        "part": "Часть {n}",
+        "outro": "Часть {next} у меня в профиле.",
+        "follow": "Подпишись, чтобы увидеть часть {next}",
+        "tags": ["истории", "сторитайм", "рекомендации"],
+    },
 }
 
 
