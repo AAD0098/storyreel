@@ -22,7 +22,7 @@ storyreel auto "a babysitter finds a door that wasn't there yesterday" --lang en
 
 ## Features
 
-- 🎙️ **Free, natural voices** in 70+ languages (Microsoft Edge neural voices, no key needed), or OpenAI TTS
+- 🎙️ **Free, natural voices** in 70+ languages (Microsoft Edge neural voices, no key needed), or OpenAI and ElevenLabs TTS
 - 💬 **Viral-style captions**: big bold words, the spoken word highlighted, pop-in animation,
   exact word timing from the voice engine — no Whisper, no GPU
 - 🪪 **Title card** while the title is read, **progress bar** that keeps people watching
@@ -86,7 +86,7 @@ storyreel upload-youtube out/video.mp4 # upload (private) with title/description
 | `--words-per-caption` | `3` (hype uses `1`) | Override the preset’s word count for both burned-in captions and SRT cues. |
 | `--no-upper`, `--no-progress-bar` | | |
 | `--size` | `1080x1920` | |
-| `--tts` | `edge` | `edge` (free), `openai` (needs `OPENAI_API_KEY`), `silent` (captions only) |
+| `--tts` | `edge` | `edge` (free), `elevenlabs` (requires `--voice` and `ELEVENLABS_API_KEY`), `openai` (needs `OPENAI_API_KEY`), `silent` (captions only) |
 
 Each video includes a UTF-8 `.srt` file with the same base name (for example, `title-part1.srt`).
 Upload it separately for selectable subtitles. It includes the spoken title and one cue per caption chunk,
@@ -104,6 +104,17 @@ Output per part: `title-part1.mp4` (H.264/AAC, 1080×1920, 30 fps, fast-start) a
   }
 }
 ```
+
+### ElevenLabs narration
+
+Set `ELEVENLABS_API_KEY` in your environment and replace `VOICE_ID` with an ElevenLabs voice ID:
+
+```bash
+storyreel make story.txt --tts elevenlabs --voice VOICE_ID
+```
+
+This sends the narration to ElevenLabs and can use paid credits. Captions use the original character
+timings returned with the audio. Use `--tts silent` for offline previews.
 
 ## Animated stories
 
