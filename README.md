@@ -189,6 +189,7 @@ the `.mp4` and paste the caption from the `.json`.
   or copyrighted text is not OK and gets accounts struck.
 - **Use backgrounds and music you have the rights to** — your own gameplay recordings, royalty-free
   libraries (Pexels, Pixabay), or the music library inside each app.
+  See [Background video and music](docs/backgrounds.md) for licensing notes and a portrait recording guide.
 - **Label AI content** where the platform asks you to (TikTok, YouTube and Instagram all have a toggle).
 - Platforms reduce reach for mass-produced, repetitive uploads. A few good stories beat a hundred
   generic ones — the tool makes the editing fast, the story still has to be good.
